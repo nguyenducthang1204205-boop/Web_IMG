@@ -1,0 +1,7 @@
+*.wasm binary
+*.onnx.* binary
+*.onnx binary
+*.tflite binary
+*.task binary
+*.0 binary
+*.1 binary
