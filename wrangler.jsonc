@@ -1,0 +1,6 @@
+{
+  // Trang tĩnh thuần: không có mã chạy trên máy chủ
+  "name": "lua-chinh-anh",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist" }
+}

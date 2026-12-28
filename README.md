@@ -15,11 +15,12 @@ Mọi xử lý chạy trên máy người dùng (WebGL2 và MediaPipe). Không c
 
 ## Đưa lên mạng, không cần máy chủ
 
-1. `npm run build`
-2. Vào Cloudflare, chọn Workers & Pages, tạo dự án Pages, chọn tải tệp lên trực tiếp (Upload assets) rồi kéo cả thư mục `dist` vào.
-3. Cloudflare cấp địa chỉ dạng `ten-ban-chon.pages.dev`, gửi cho ai cũng dùng được.
+    npm run build
+    npx wrangler deploy
 
-Mọi tệp trong `dist` đều dưới 25 MB (mức tối đa mỗi tệp của Cloudflare Pages). Tệp lớn được chẻ thành `.0`, `.1` và ghép lại khi chạy. Netlify hay GitHub Pages cũng dùng được.
+Lần đầu cần `npx wrangler login`. Cấu hình nằm trong `wrangler.jsonc`.
+
+Mọi tệp trong `dist` đều dưới 25 MB (mức tối đa mỗi tệp của Cloudflare). Tệp lớn được chẻ thành `.0`, `.1` và ghép lại khi chạy. Netlify hay GitHub Pages cũng dùng được.
 
 ## Mô hình AI kèm theo
 
