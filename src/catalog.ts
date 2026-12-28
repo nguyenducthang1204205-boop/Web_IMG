@@ -8,6 +8,8 @@ export const BLUSHES = pans('Đào chín#f29079,Hồng phấn#f0788c,San hô#ef7
 export const SHADOWS = pans('Nâu đất#8d5a48,Cam đào#d68560,Hồng khói#b27480,Đồng#a86a3c,Mận#74405a,Nâu lạnh#6d5550,Khói#4a4648,Xanh rêu#6b7050,Lam đêm#46587c,Vàng cát#cfa66e')
 export const LENSES = pans('Nâu hạt dẻ#7a5234,Nâu mật#a8763e,Xám khói#8a8f96,Xanh lam#5f8fc0,Xanh ngọc#4f9c96,Xanh lục#6d8f58,Tím khói#8674a6')
 export const HAIRS = pans('Đen tuyền#17151a,Nâu socola#4a2a1c,Nâu tây#6b3a24,Nâu trà sữa#a07a5c,Đỏ rượu#6e1f2c,Cam đồng#a84c24,Vàng mật#c69a5a,Bạch kim#d9ccb8,Xám khói#85868c,Hồng khói#b77c8b,Xanh rêu#4c5a45,Xanh đen#26344f,Tím khói#6f5c82')
+/** Màu lụa ở trang mở đầu. */
+export const CHAMPAGNE = '#b98a55'
 export const CLOTHES = pans('Trắng#f2f0ec,Đen#1b1a1e,Xám#8b8d92,Xanh navy#1f2f52,Xanh dương#2f6fb0,Xanh ngọc#2b8c86,Xanh rêu#55633f,Đỏ rượu#7d1530,Đỏ tươi#c22a2e,Hồng phấn#e8a9b6,Cam đất#c0673a,Vàng bò#d9a441,Be#d2bfa3,Nâu#6a4632,Tím#6b4c93')
 export const TONES = pans('Trắng sứ#f8e4da,Trắng hồng#f6d5ca,Ngà#f1d3b8,Tự nhiên#e6bd9e,Mật ong#d3a077,Bánh mật#b67f58,Nâu bóng#8f5c3e')
 export const BG_SOLID = pans('Trắng#ffffff,Xanh ảnh thẻ#1f78c8,Xanh nhạt#a9cdea,Xám studio#c9cbce,Hồng phấn#f3d0d6,Kem#efe3cf,Xanh bạc hà#c4dfd2,Tím oải hương#d6cdea,Vàng nắng#f5d267,Đỏ Tết#b8161f,Xanh rêu#4b5a45,Đen#16161a')

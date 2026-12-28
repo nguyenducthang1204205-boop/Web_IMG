@@ -28,4 +28,4 @@ Mọi tệp trong `dist` đều dưới 25 MB (mức tối đa mỗi tệp của
 - realesr-general-x4v3 (làm nét), Real-ESRGAN của Xintao Wang, giấy phép BSD-3-Clause
 - ONNX Runtime Web, Microsoft, giấy phép MIT
 
-Ảnh mẫu: Unsplash (Roksolana Zasiadko, Alexey Topolyanskiy). MediaPipe: Apache-2.0. Phông chữ: SIL OFL.
+Ảnh mẫu: ảnh chân dung do chủ dự án cung cấp; ảnh thuyền của Alexey Topolyanskiy, ảnh phong cảnh của Roberto Nickson (Unsplash). MediaPipe: Apache-2.0. Phông chữ: SIL OFL.

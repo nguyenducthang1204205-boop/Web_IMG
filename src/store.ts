@@ -19,6 +19,7 @@ interface State {
   compare: 'off' | 'hold' | 'split'
   brush: 'erase' | 'heal' | 'push'; maskMode: 'add' | 'cut'; maskV: number; hasMask: boolean
   picking: boolean
+  makeup: 'lip' | 'cheek' | 'eye' | 'lens' | 'hair' | 'cloth'
   busy: { label: string; value: number } | null
  ; brushSize: number; pushPower: number
   ratio: number | null; textSel: string | null; rendered: number
@@ -28,7 +29,7 @@ export const useStore = create<State>(() => ({
   open: false, loading: false, error: '', name: '',
   edit: defaultEdit(), committed: defaultEdit(), past: [], future: [],
   tool: 'quick', ai: 'idle', faces: 0, hasPerson: false,
-  compare: 'off', brush: 'erase', maskMode: 'add', maskV: 0, hasMask: false, picking: false, busy: null, brushSize: 26, pushPower: 60, ratio: null, textSel: null, rendered: 0, toast: '',
+  compare: 'off', brush: 'erase', maskMode: 'add', maskV: 0, hasMask: false, picking: false, makeup: 'lip', busy: null, brushSize: 26, pushPower: 60, ratio: null, textSel: null, rendered: 0, toast: '',
 }))
 const { getState: get, setState: set } = useStore
 
@@ -58,7 +59,8 @@ let toastTimer = 0
 export function toast(msg: string) { set({ toast: msg }); clearTimeout(toastTimer); toastTimer = window.setTimeout(() => set({ toast: '' }), 3200) }
 
 // ───────── Mở ảnh
-export async function openImage(blob: Blob, name: string, draft?: Draft) {
+/** sample: ảnh mẫu đã có sẵn kết quả nhận diện nên không cần chạy AI. */
+export async function openImage(blob: Blob, name: string, draft?: Draft, sample?: { analysis: Analysis; edit: Edit; tool: Tool }) {
   cancelMl(); set({ loading: true, error: '', busy: null })
   try {
     let bmp: ImageBitmap
@@ -73,10 +75,11 @@ export async function openImage(blob: Blob, name: string, draft?: Draft) {
     session.original = session.first = copy(bmp, w, h); session.baseId = null; bmp.close()
     session.healed = session.original; session.applied = []; session.analysis = null; session.blob = blob; const id = ++session.id
     session.preview = previewOf(session.original); clearMask()
-    session.renderer.setOriginal(session.preview); session.renderer.setSource(session.preview); session.renderer.setAnalysis(null)
+    session.renderer.setOriginal(session.preview); session.renderer.setSource(session.preview); session.analysis = sample?.analysis ?? null; session.renderer.setAnalysis(session.analysis)
     const d = defaultEdit(), edit: Edit = draft ? { ...d, ...draft.edit, v: { ...d.v, ...draft.edit.v }, color: { ...d.color, ...draft.edit.color } } : d
-    set({ open: true, loading: false, name, edit, committed: edit, past: [], future: [], ai: 'running', faces: 0, hasPerson: false, tool: 'quick', compare: 'off', textSel: null, ratio: null })
+    set({ open: true, loading: false, name, edit, committed: edit, past: [], future: [], ai: sample ? 'ready' : 'running', faces: sample?.analysis.faces.length ?? 0, hasPerson: !!sample, tool: sample?.tool ?? 'quick', compare: 'off', textSel: null, ratio: null })
     schedule()
+    if (sample) { apply(sample.edit); return }
     // Nhường một nhịp để ảnh hiện lên trước khi AI chạy
     await new Promise(r => setTimeout(r, 60))
     await runAi(id)
@@ -230,7 +233,16 @@ function syncHeals(heals: Edit['heals']) {
   session.preview = previewOf(session.healed!)
   session.renderer!.setSource(session.preview)
 }
-function renderNow() {
+/** Ảnh nhỏ của nhiều phương án, dựng bằng chính dây chuyền đang mở rồi trả màn hình về như cũ trong cùng một nhịp. */
+export function snapshot(edit: Edit, out: HTMLCanvasElement) {
+  const s = get(), r = session.renderer, p = session.preview; if (!s.open || !r) return
+  const { heals, base } = s.edit, W = out.width, H = out.height, f = session.analysis?.faces[0]; syncBase(s.edit); r.render({ ...edit, heals, base }, { ignoreCrop: true })
+  let sh = Math.min(p.height, p.width * H / W); if (f) sh = Math.min(sh, Math.abs(f[152].y - f[10].y) * p.height * 1.75)
+  const sw = sh * W / H, cx = f ? (f[234].x + f[454].x) / 2 * p.width : p.width / 2, cy = f ? (f[10].y + f[152].y) / 2 * p.height : p.height / 2, g = out.getContext('2d')!
+  g.imageSmoothingQuality = 'high'; g.drawImage(viewCanvas, Math.max(0, Math.min(p.width - sw, cx - sw / 2)), Math.max(0, Math.min(p.height - sh, cy - sh / 2)), sw, sh, 0, 0, W, H)
+  r.render(s.edit, { ignoreCrop: s.tool === 'crop' })
+}
+export function renderNow() {
   const s = get(), r = session.renderer; if (!s.open || !r) return
   try {
     syncBase(s.edit)

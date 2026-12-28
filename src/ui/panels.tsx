@@ -5,7 +5,8 @@ import { curveSampler, DEFAULT_V, defaultEdit, FULL_CROP, HUES, type Curves, typ
 import { cropForRatio, frameSize } from '../engine/geometry'
 import { compileLook, LOOK_GROUPS, LOOKS } from '../engine/looks'
 import { cancelMl } from '../engine/ml'
-import { addBackground, apply, autoLight, change, clearMask, commit, detectScratches, enhancePhoto, isCropped, removeMasked, restoreColor, resetAll, session, toast, useStore, type Tool } from '../store'
+import { addBackground, apply, autoLight, change, clearMask, commit, detectScratches, enhancePhoto, isCropped, removeMasked, restoreColor, resetAll, session, snapshot, toast, useStore, type Tool } from '../store'
+import { Histogram } from './Histogram'
 import { Pans, Range, Section, Slider, Tabs } from './controls'
 
 const BEAUTY: NumKey[] = ['smooth', 'pores', 'acne', 'even', 'whiten', 'rosy', 'shine', 'tone', 'darkCircle', 'eyeBright', 'eyeDetail', 'teeth', 'lip', 'lipGloss', 'blush', 'shadowEye', 'liner', 'brow', 'contour', 'highlight', 'lens', 'hair', 'slim', 'jaw', 'chin', 'forehead', 'smallFace', 'eyeSize', 'eyeGap', 'noseSlim', 'noseLift', 'mouthSize', 'lipPlump', 'smile']
@@ -18,6 +19,16 @@ function NeedFace({ skin }: { skin?: boolean }) {
   return null
 }
 
+/** Thẻ làm đẹp một chạm, xem trước ngay trên khuôn mặt trong ảnh. */
+function RecipeFace({ id, turn }: { id: string; turn: number }) {
+  const cv = useRef<HTMLCanvasElement>(null), ai = useStore(s => s.ai), name = useStore(s => s.name)
+  useEffect(() => {
+    if (ai === 'running') return
+    const r = RECIPES.find(r => r.id === id)!, d = defaultEdit(), t = setTimeout(() => { if (cv.current) { snapshot({ ...d, v: { ...d.v, ...r.v, ...(r.look ? { look: 70 } : {}) }, color: { ...d.color, ...r.color } as Edit['color'], lookId: r.look ?? 'none' }, cv.current); cv.current.dataset.ready = '' } }, 120 + turn * 110)
+    return () => clearTimeout(t)
+  }, [ai, name])
+  return <canvas ref={cv} width={176} height={212} aria-hidden="true" />
+}
 function Quick() {
   const v = useStore(s => s.edit.v), [strength, setStrength] = useState(100), [on, setOn] = useState<string | null>(null)
   const use = (id: string, s: number, live = false) => {
@@ -33,9 +44,9 @@ function Quick() {
     </Section>
     <Section title="Làm đẹp một chạm">
       <NeedFace skin />
-      <div className="recipes">{RECIPES.map(r => <button key={r.id} aria-pressed={active === r.id} onClick={() => use(r.id, strength)}>
-        <span className="mini-pans" aria-hidden="true">{[r.color?.lip ?? '#e6bd9e', r.color?.blush ?? '#f1d3b8', r.color?.shadowEye ?? '#d3a077'].map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-        <span><b>{r.name}</b><small>{r.note}</small></span></button>)}</div>
+      <div className="recipes">{RECIPES.map((r, i) => <button key={r.id} title={r.note} aria-pressed={active === r.id} onClick={() => use(r.id, strength)}>
+<RecipeFace id={r.id} turn={i} /><span>{r.name}</span></button>)}</div>
+      {active && <p className="note">{RECIPES.find(r => r.id === active)!.note}</p>}
       {active && <Range label="Độ đậm" value={strength} min={20} max={150} def={100} onChange={s => { setStrength(s); use(active, s, true) }} />}
     </Section>
     <Section title="Làm lại từ đầu"><button className="btn wide-btn" onClick={() => { resetAll(); toast('Đã đưa ảnh về ban đầu. Bấm Hoàn tác nếu đổi ý.') }}><ArrowCounterClockwise size={18} />Bỏ mọi chỉnh sửa</button></Section>
@@ -70,7 +81,7 @@ function Skin() {
 function Makeup() {
   const { v, color, clothPick } = useStore(s => s.edit), picking = useStore(s => s.picking)
   useEffect(() => () => useStore.setState({ picking: false }), [])
-  const [tab, setTab] = useState<'lip' | 'cheek' | 'eye' | 'lens' | 'hair' | 'cloth'>('lip')
+  const tab = useStore(s => s.makeup), setTab = (makeup: typeof tab) => useStore.setState({ makeup })
   return <>
     {tab !== 'cloth' && <NeedFace />}
     <Tabs label="Vùng trang điểm" value={tab} onChange={setTab} items={[['lip', 'Son'], ['cheek', 'Má'], ['eye', 'Mắt'], ['lens', 'Kính'], ['hair', 'Tóc'], ['cloth', 'Áo']]} />
@@ -213,6 +224,7 @@ function Adjust() {
   const [tab, setTab] = useState<'light' | 'color' | 'detail' | 'curve'>('light')
   return <>
     <Tabs label="Nhóm chỉnh" value={tab} onChange={setTab} items={[['light', 'Sáng'], ['color', 'Màu'], ['detail', 'Nét'], ['curve', 'Nâng cao']]} />
+    {tab !== 'curve' && <Histogram />}
     {tab === 'light' && <Section title="Ánh sáng" keys={['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks']} action={<button className="text-btn" onClick={() => apply(e => ({ v: { ...e.v, ...autoLight() } }))}>Tự động</button>}>
       <Slider k="exposure" label="Độ sáng" min={-100} track="linear-gradient(90deg,#1c1c1e,#8a8a8c,#fff)" /><Slider k="contrast" label="Tương phản" min={-100} /><Slider k="highlights" label="Vùng sáng" min={-100} /><Slider k="shadows" label="Vùng tối" min={-100} /><Slider k="whites" label="Điểm trắng" min={-100} /><Slider k="blacks" label="Điểm đen" min={-100} />
     </Section>}

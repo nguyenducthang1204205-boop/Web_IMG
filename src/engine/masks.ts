@@ -5,9 +5,9 @@ export type P = { x: number; y: number }
 export type Face = P[]
 
 const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
-const LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
+export const LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
 const MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]
-const EYES = [
+export const EYES = [
   { up: [33, 246, 161, 160, 159, 158, 157, 173, 133], low: [133, 155, 154, 153, 145, 144, 163, 7, 33], iris: 468, ring: [469, 470, 471, 472], brow: [70, 63, 105, 66, 107, 55, 65, 52, 53, 46], bag: [226, 31, 228, 229, 230, 231, 232, 233, 244, 112, 26, 22, 23, 24, 110, 25], outer: 33, inner: 133, lidTop: 27, cheek: 50, apple: 205, side: 234 },
   { up: [263, 466, 388, 387, 386, 385, 384, 398, 362], low: [362, 382, 381, 380, 374, 373, 390, 249, 263], iris: 473, ring: [474, 475, 476, 477], brow: [300, 293, 334, 296, 336, 285, 295, 282, 283, 276], bag: [446, 261, 448, 449, 450, 451, 452, 453, 464, 341, 256, 252, 253, 254, 339, 255], outer: 263, inner: 362, lidTop: 257, cheek: 280, apple: 425, side: 454 },
 ]
@@ -42,17 +42,20 @@ const poly = (pts: P[]) => (g: CanvasRenderingContext2D) => {
 const open = (pts: P[]) => (g: CanvasRenderingContext2D) => { g.moveTo(pts[0].x, pts[0].y); for (const p of pts.slice(1)) g.lineTo(p.x, p.y) }
 const blob = (c: P, rx: number, ry: number, a: number) => (g: CanvasRenderingContext2D) => g.ellipse(c.x, c.y, rx, ry, a, 0, 7)
 
-export function buildMasks(faces: Face[], w: number, h: number): HTMLCanvasElement[] {
-  const k = Math.min(1, 1536 / Math.max(w, h)), W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k))
+export function buildMasks(faces: Face[], w: number, h: number, plain: number[] = []): HTMLCanvasElement[] {
+  // Mặt nhỏ trong ảnh nhóm cần mặt nạ mịn hơn, nếu không viền môi sẽ răng cưa
+  const tiny = faces.length > 0 && Math.max(...faces.map(f => Math.hypot((f[10].x - f[152].x) * w, (f[10].y - f[152].y) * h))) < Math.max(w, h) * .1
+  const k = Math.min(1, (tiny ? 2560 : 1536) / Math.max(w, h)), W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k))
   const [c1, m1] = canvas(W, H), [c2, m2] = canvas(W, H), [c3, m3] = canvas(W, H), [c4, m4] = canvas(W, H)
-  for (const f of faces) {
+  /* plain: các khuôn mặt không tô son */
+  for (const [n, f] of faces.entries()) {
     const L = f.map(p => ({ x: p.x * W, y: p.y * H })), at = (ids: number[]) => ids.map(i => L[i])
     const fw = dist(L[234], L[454]), fh = dist(L[10], L[152]), size = Math.max(fw, fh * .72)
     const roll = Math.atan2(L[263].y - L[33].y, L[263].x - L[33].x)
     const up = { x: Math.sin(roll), y: -Math.cos(roll) }
     soft(m1, RED, size * .05, poly(at(OVAL)))
     const gap = dist(L[13], L[14])
-    soft(m1, GREEN, size * .014, poly(at(LIPS)))
+    if (!plain.includes(n)) soft(m1, GREEN, size * .014, poly(at(LIPS)))
     if (gap > size * .012) {
       soft(m1, '#f0f', size * .008, poly(at(MOUTH)), true)
       soft(m1, BLUE, size * .012, poly(at(MOUTH)))

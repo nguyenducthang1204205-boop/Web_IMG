@@ -133,10 +133,15 @@ void main(){ vec4 s=vec4(0); float tw=0.;
     vec4 t=texture(src,uv+rad*r*vec2(cos(a),sin(a))); float w=1.+4.*pow(luma(t.rgb/max(t.a,1e-3)),3.); s+=t*w; tw+=w; }
   o=s/tw; }`
 
+/** Màu của chính người, chỉ lấy phần chắc chắn là người: dùng để tẩy màu nền cũ ám vào viền tóc. */
+export const FG_PRE = H + `
+uniform sampler2D src, seg, disp;
+void main(){ float m=smoothstep(.8,.99,texture(seg,uv+texture(disp,uv).xy).r); o=vec4(texture(src,uv).rgb*m,m); }`
 export const BG = H + `
-uniform sampler2D src, seg, disp, blurT, img; uniform float mode, blur, dim, feather, imgAspect, aspect; uniform vec3 a, b;
+uniform sampler2D src, seg, disp, blurT, img, fgT; uniform float mode, blur, dim, feather, imgAspect, aspect; uniform vec3 a, b;
 void main(){
   vec3 c=texture(src,uv).rgb; float m=texture(seg,uv+texture(disp,uv).xy).r;
+  vec4 fg=texture(fgT,uv); if(mode>.5) c=mix(c,fg.rgb/max(fg.a,1e-3),(1.-smoothstep(.7,.98,m))*smoothstep(.004,.05,fg.a));
   float e=mix(.18,.42,feather); m=smoothstep(.5-e,.5+e,m);
   vec4 bl=texture(blurT,uv); vec3 bg=mix(c, sqrt(max(bl.rgb/max(bl.a,1e-3),0.)), smoothstep(0.,.12,blur));
   float alpha=1.;

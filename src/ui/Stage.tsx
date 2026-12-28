@@ -2,22 +2,31 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { ArrowsIn, Minus, Plus } from '@phosphor-icons/react'
 import type { Edit } from '../engine/edit'
 import { layout, toSource } from '../engine/geometry'
+import { regionAt, type Region } from '../engine/regions'
 import { sampleDisplacement } from '../engine/masks'
 import { drawTexts, type Box } from '../engine/overlays'
 import { beforeCanvas, change, commit, loadTextFonts, paintMask, pickCloth, session, useStore, viewCanvas } from '../store'
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 
+const SPOTS: Record<Region, { name: string; go: () => void }> = {
+  lip: { name: 'Son môi', go: () => useStore.setState({ tool: 'makeup', makeup: 'lip' }) }, eye: { name: 'Trang điểm mắt', go: () => useStore.setState({ tool: 'makeup', makeup: 'eye' }) }, hair: { name: 'Màu tóc', go: () => useStore.setState({ tool: 'makeup', makeup: 'hair' }) },
+  skin: { name: 'Làn da', go: () => useStore.setState({ tool: 'skin' }) }, cloth: { name: 'Màu áo', go: () => useStore.setState({ tool: 'makeup', makeup: 'cloth' }) }, bg: { name: 'Nền', go: () => useStore.setState({ tool: 'bg' }) },
+}
 export function Stage() {
   const { tool, compare, brush, brushSize, edit, rendered, textSel, maskV, busy, picking } = useStore()
   const host = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), overlay = useRef<HTMLCanvasElement>(null), tint = useRef<HTMLCanvasElement>(null), cursor = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState({ w: 1, h: 1 }), [view, setView] = useState({ z: 1, x: 0, y: 0 }), [split, setSplit] = useState(50), [texts, setTexts] = useState<Box[]>([])
+  const [box, setBox] = useState({ w: 1, h: 1, l: 0, t: 0, r: 0, b: 0 }), [view, setView] = useState({ z: 1, x: 0, y: 0 }), [split, setSplit] = useState(50), [texts, setTexts] = useState<Box[]>([])
   const ptrs = useRef(new Map<number, { x: number; y: number }>()), last = useRef<{ x: number; y: number } | null>(null), pinched = useRef(false)
 
   useLayoutEffect(() => { sheet.current!.prepend(viewCanvas); viewCanvas.className = 'view' }, [])
-  useEffect(() => { const o = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(host.current!); return () => o.disconnect() }, [])
-  const cw = viewCanvas.width, ch = viewCanvas.height, pad = box.w < 600 ? 12 : 36
-  const fit = Math.min((box.w - pad * 2) / cw, (box.h - pad * 2) / ch), w = Math.max(1, cw * fit), h = Math.max(1, ch * fit)
+  // Ảnh nằm giữa phần trống còn lại: các bảng nổi khai báo chỗ chúng chiếm bằng padding của .stage
+  useLayoutEffect(() => {
+    const el = host.current!, read = () => { const s = getComputedStyle(el), n = parseFloat; setBox({ w: el.clientWidth, h: el.clientHeight, l: n(s.paddingLeft), t: n(s.paddingTop), r: n(s.paddingRight), b: n(s.paddingBottom) }) }
+    read(); const o = new ResizeObserver(read); o.observe(el); return () => o.disconnect()
+  }, [])
+  const cw = viewCanvas.width, ch = viewCanvas.height, ox = (box.l - box.r) / 2, oy = (box.t - box.b) / 2, off = useRef([0, 0]); off.current = [ox, oy]
+  const fit = Math.max(1e-3, Math.min((box.w - box.l - box.r) / cw, (box.h - box.t - box.b) / ch)), w = Math.max(1, cw * fit), h = Math.max(1, ch * fit)
   useEffect(() => { setView({ z: 1, x: 0, y: 0 }) }, [tool === 'crop'])
 
   // Chữ nằm trên canvas 2D riêng, vẽ bằng đúng hàm dùng khi xuất ảnh
@@ -54,7 +63,7 @@ export function Stage() {
 
   const zoomAt = useCallback((f: number, cx?: number, cy?: number) => setView(v => {
     const r = host.current!.getBoundingClientRect(), z = clamp(v.z * f, .5, 12), k = z / v.z
-    const px = (cx ?? r.left + r.width / 2) - r.left - r.width / 2, py = (cy ?? r.top + r.height / 2) - r.top - r.height / 2
+    const [ox, oy] = off.current, px = cx === undefined ? 0 : cx - r.left - r.width / 2 - ox, py = cy === undefined ? 0 : cy - r.top - r.height / 2 - oy
     return z <= 1 && f < 1 ? { z, x: v.x * .6, y: v.y * .6 } : { z, x: px - (px - v.x) * k, y: py - (py - v.y) * k }
   }), [])
   useEffect(() => {
@@ -117,12 +126,27 @@ export function Stage() {
     }
   }
 
+  // Chạm thẳng vào ảnh: môi mở Son, tóc mở Màu tóc, nền mở Nền…
+  const chip = useRef<HTMLDivElement>(null), tapT = useRef(0), press = useRef<{ x: number; y: number } | null>(null), direct = !['touch', 'crop', 'text'].includes(tool) && compare === 'off' && !picking
+  const spotAt = (x: number, y: number): Region | null => { const p = session.analysis && locate(x, y); if (!p) return null; const [dx, dy] = sampleDisplacement(session.renderer!.disp, p.u, p.v); return regionAt(session.analysis!, p.u + dx, p.v + dy) }
+  const hover = (e: RPtr) => {
+    const c = chip.current; if (!c) return
+    const r = direct && e.pointerType === 'mouse' && !e.buttons && !(e.target as Element).closest('button') ? spotAt(e.clientX, e.clientY) : null
+    c.toggleAttribute('data-on', !!r); host.current!.toggleAttribute('data-spot', !!r); if (!r) return
+    const b = host.current!.getBoundingClientRect(); c.textContent = SPOTS[r].name; c.style.transform = `translate(${e.clientX - b.left + 16}px,${e.clientY - b.top + 18}px)`
+  }
+  const tap = (e: RPtr) => {
+    const s = press.current; press.current = null; clearTimeout(tapT.current)
+    if (!s || !direct || pinched.current || e.type !== 'pointerup' || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 6) return
+    const r = spotAt(e.clientX, e.clientY); if (r) tapT.current = window.setTimeout(() => SPOTS[r].go(), 240) // chờ xem có phải chạm đúp để phóng to
+  }
+
   const moveText = (id: string, dx: number, dy: number) => change(s => ({ texts: s.texts.map(t => t.id === id ? { ...t, x: clamp(t.x + dx, 0, 1), y: clamp(t.y + dy, 0, 1) } : t) }))
   const splitAt = (x: number) => { const r = sheet.current!.getBoundingClientRect(); setSplit(clamp((x - r.left) / r.width * 100, 0, 100)) }
 
   return (
-    <div className="stage" ref={host} data-tool={tool} data-picking={picking || undefined} onPointerDown={down} onPointerMove={move} onPointerUp={upH} onPointerCancel={upH} onDoubleClick={e => { if (tool !== 'touch' && !(e.target as Element).closest('button,.crop')) view.z > 1.05 ? setView({ z: 1, x: 0, y: 0 }) : zoomAt(2.5, e.clientX, e.clientY) }}>
-      <div className="sheet" ref={sheet} style={{ width: w, height: h, transform: `translate(-50%,-50%) translate(${view.x}px,${view.y}px) scale(${view.z})` }}>
+    <div className="stage" ref={host} data-tool={tool} data-picking={picking || undefined} onPointerDown={e => { press.current = (e.target as Element).closest('button') || e.button ? null : { x: e.clientX, y: e.clientY }; clearTimeout(tapT.current); down(e) }} onPointerMove={e => { move(e); hover(e) }} onPointerUp={e => { tap(e); upH(e) }} onPointerCancel={upH} onPointerLeave={() => chip.current?.removeAttribute('data-on')} onDoubleClick={e => { clearTimeout(tapT.current); if (tool !== 'touch' && !(e.target as Element).closest('button,.crop')) view.z > 1.05 ? setView({ z: 1, x: 0, y: 0 }) : zoomAt(2.5, e.clientX, e.clientY) }}>
+      <div className="sheet" ref={sheet} style={{ width: w, height: h, transform: `translate(-50%,-50%) translate(${view.x + ox}px,${view.y + oy}px) scale(${view.z})` }}>
         <canvas className="overlay" ref={overlay} aria-hidden="true" />
         {erasing && <canvas className="overlay" ref={tint} aria-hidden="true" />}
         {compare !== 'off' && <div className="before" style={compare === 'split' ? { clipPath: `inset(0 ${100 - split}% 0 0)` } : undefined} />}
@@ -134,6 +158,7 @@ export function Stage() {
         {tool === 'crop' && <CropBox />}
       </div>
       {tool === 'touch' && <div className="brush" ref={cursor}><i style={{ width: screenR * 2, height: screenR * 2 }} /></div>}
+      <div className="spot" ref={chip} aria-hidden="true" />
       {compare === 'split' && <div className="ba"><span>Trước</span><span>Sau</span></div>}
       <div className="zoom">
         <button className="icon" aria-label="Thu nhỏ" onClick={() => zoomAt(1 / 1.35)}><Minus size={17} weight="bold" /></button>

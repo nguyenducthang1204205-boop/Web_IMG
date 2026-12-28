@@ -1,10 +1,18 @@
-import { useEffect } from 'react'
-import { openImage, redo, undo, useStore } from '../store'
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { openImage, redo, renderNow, session, undo, useStore } from '../store'
 import { Editor } from './Editor'
+import { calm } from './motion'
 import { Start } from './Start'
 
 export function App() {
-  const open = useStore(s => s.open), toast = useStore(s => s.toast)
+  const open = useStore(s => s.open), toast = useStore(s => s.toast), [shown, setShown] = useState(open)
+  // Từ trang mở đầu sang bàn chỉnh, tấm chân dung trượt thẳng vào chỗ mới thay vì chớp trang
+  useEffect(() => {
+    if (open === shown) return
+    const go = () => { flushSync(() => setShown(open)); if (open) flushSync(renderNow) }
+    if (open && session.analysis && document.startViewTransition && !calm()) document.startViewTransition(go).finished.catch(() => {}); else setShown(open)
+  }, [open])
   useEffect(() => {
     const paste = (e: ClipboardEvent) => { const f = [...(e.clipboardData?.files ?? [])].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); openImage(f, f.name || 'anh-dan') } }
     const over = (e: DragEvent) => e.preventDefault()
@@ -20,5 +28,5 @@ export function App() {
     addEventListener('paste', paste); addEventListener('dragover', over); addEventListener('drop', drop); addEventListener('keydown', key); addEventListener('keyup', up)
     return () => { removeEventListener('paste', paste); removeEventListener('dragover', over); removeEventListener('drop', drop); removeEventListener('keydown', key); removeEventListener('keyup', up) }
   }, [])
-  return <>{open ? <Editor /> : <Start />}<div className="toast" role="status" data-show={toast ? '' : undefined}>{toast}</div></>
+  return <>{shown ? <Editor /> : <Start />}<div className="toast" role="status" data-show={toast ? '' : undefined}>{toast}</div></>
 }

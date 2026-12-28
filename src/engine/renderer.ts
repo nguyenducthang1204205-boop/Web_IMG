@@ -168,7 +168,9 @@ export class Renderer {
           const bg = e.bg, img = bg.kind === 'image' ? this.images.get(bg.id) : undefined
           if (bg.kind === 'image' && img && this.bgId !== bg.id) { this.upload(this.bgT, img); this.bgAspect = img.width / img.height; this.bgId = bg.id }
           const mode = bg.kind === 'transparent' ? 1 : bg.kind === 'color' ? 2 : img ? 3 : 0
-          this.draw('bg', SH.BG, t, { src: out, seg: this.seg, disp: this.dispT, blurT: b2.t, img: this.bgT, mode, blur: mode ? 0 : n('bgBlur'), dim: n('bgDim'), feather: n('bgFeather'), imgAspect: this.bgAspect, aspect: w / h, a: bg.kind === 'color' ? hexRgb(bg.a) : [0, 0, 0], b: bg.kind === 'color' ? hexRgb(bg.b) : [0, 0, 0] })
+          const fq = q * .4, edge = this.target('fgPre', w * fq, h * fq, true); if (mode) this.draw('fgpre', SH.FG_PRE, edge, { src: out, seg: this.seg, disp: this.dispT })
+          const fgT = mode ? this.gauss('fg', edge.t, w * fq, h * fq, Math.max(w, h) * .012) : edge.t
+          this.draw('bg', SH.BG, t, { fgT, src: out, seg: this.seg, disp: this.dispT, blurT: b2.t, img: this.bgT, mode, blur: mode ? 0 : n('bgBlur'), dim: n('bgDim'), feather: n('bgFeather'), imgAspect: this.bgAspect, aspect: w / h, a: bg.kind === 'color' ? hexRgb(bg.a) : [0, 0, 0], b: bg.kind === 'color' ? hexRgb(bg.b) : [0, 0, 0] })
         }
         out = t.t; key = kG
       }
